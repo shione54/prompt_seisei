@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIプロンプトジェネレーター</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: #f7f8fc;
+    color: #1a1a2e;
+    min-height: 100vh;
+  }
+
+  .app-header {
+    background: #fff;
+    border-bottom: 1px solid #e8eaf0;
+    padding: 20px 24px;
+    text-align: center;
+  }
+
+  .app-header h1 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    letter-spacing: -0.02em;
+  }
+
+  .app-header p {
+    font-size: 0.82rem;
+    color: #888;
+    margin-top: 4px;
+  }
+
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  /* Progress */
+  .progress-wrap {
+    margin-bottom: 24px;
+  }
+
+  .step-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .step-label {
+    font-size: 0.72rem;
+    color: #bbb;
+    font-weight: 600;
+    transition: color 0.3s;
+  }
+
+  .step-label.active { color: #6c63ff; }
+  .step-label.done { color: #4caf82; }
+
+  .progress-bar-bg {
+    background: #e8eaf0;
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    background: linear-gradient(90deg, #6c63ff, #a78bfa);
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Card */
+  .step-card {
+    background: #fff;
+    border: 1px solid #e8eaf0;
+    border-radius: 16px;
+    padding: 24px 20px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .step-card.active { display: block; }
+
+  .step-number {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6c63ff;
+    background: #f0eeff;
+    border-radius: 99px;
+    padding: 3px 10px;
+    margin-bottom: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .step-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  /* Option grid */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .options-grid.cols-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  @media (max-width: 480px) {
+    .options-grid.cols-4 {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .option-btn {
+    border: 2px solid #e8eaf0;
+    border-radius: 12px;
+    background: #fafafa;
+    padding: 14px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.18s;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .option-btn:hover {
+    border-color: #c4bcff;
+    background: #f7f5ff;
+    transform: translateY(-1px);
+  }
+
+  .option-btn.selected {
+    border-color: #6c63ff;
+    background: #f0eeff;
+    color: #5046c8;
+  }
+
+  .option-btn .emoji {
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .option-btn .label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: inherit;
+  }
+
+  /* Profession tags */
+  .profession-section {
+    margin-top: 16px;
+    display: none;
+  }
+
+  .profession-section.visible { display: block; }
+
+  .profession-label {
+    font-size: 0.8rem;
+    color: #888;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  .tags-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .tag-btn {
+    border: 1.5px solid #dde1ea;
+    border-radius: 99px;
+    background: #f7f8fc;
+    padding: 5px 13px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    font-family: inherit;
+    color: #444;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .tag-btn:hover {
+    border-color: #a78bfa;
+    color: #5046c8;
+    background: #f7f5ff;
+  }
+
+  .tag-btn.selected {
+    border-color: #6c63ff;
+    background: #6c63ff;
+    color: #fff;
+  }
+
+  .custom-profession-wrap {
+    margin-top: 12px;
+    display: none;
+  }
+
+  .custom-profession-wrap.visible { display: block; }
+
+  .custom-profession-wrap input {
+    width: 100%;
+    border: 1.5px solid #dde1ea;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .custom-profession-wrap input:focus { border-color: #6c63ff; }
+
+  /* Textarea */
+  .hint-textarea {
+    width: 100%;
+    border: 1.5px solid #dde1ea;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 110px;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.6;
+    color: #1a1a2e;
+  }
+
+  .hint-textarea:focus { border-color: #6c63ff; }
+
+  /* Nav buttons */
+  .nav-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    justify-content: flex-end;
+  }
+
+  .btn-back {
+    border: 1.5px solid #dde1ea;
+    background: #fff;
+    border-radius: 10px;
+    padding: 11px 22px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    cursor: pointer;
+    color: #666;
+    transition: all 0.15s;
+  }
+
+  .btn-back:hover { background: #f7f8fc; }
+
+  .btn-next {
+    background: linear-gradient(135deg, #6c63ff, #a78bfa);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 26px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+
+  .btn-next:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-next:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    background: linear-gradient(135deg, #6c63ff, #a78bfa);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    margin-top: 20px;
+    transition: opacity 0.15s, transform 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-generate:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Result */
+  .result-card {
+    background: #fff;
+    border: 1px solid #e8eaf0;
+    border-radius: 16px;
+    padding: 24px 20px;
+    display: none;
+  }
+
+  .result-card.visible { display: block; }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .result-badge {
+    background: linear-gradient(135deg, #6c63ff, #a78bfa);
+    color: #fff;
+    border-radius: 99px;
+    padding: 3px 12px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .result-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #1a1a2e;
+  }
+
+  .result-textarea {
+    width: 100%;
+    border: 1.5px solid #e8eaf0;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 180px;
+    outline: none;
+    line-height: 1.7;
+    color: #1a1a2e;
+    background: #fafafa;
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .btn-copy {
+    flex: 1;
+    background: #1a1a2e;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-copy:hover { background: #333; }
+  .btn-copy.copied { background: #4caf82; }
+
+  .btn-restart {
+    flex: 1;
+    background: #fff;
+    border: 1.5px solid #dde1ea;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    cursor: pointer;
+    color: #555;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-restart:hover { background: #f7f8fc; }
+
+  /* Loading spinner */
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Error */
+  .error-msg {
+    background: #fff3f3;
+    border: 1px solid #ffc5c5;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.83rem;
+    color: #c0392b;
+    margin-top: 12px;
+    display: none;
+    line-height: 1.5;
+  }
+
+  .error-msg.visible { display: block; }
+
+  /* Summary pill row */
+  .summary-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+
+  .summary-pill {
+    background: #f0eeff;
+    color: #5046c8;
+    border-radius: 99px;
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>✨ AIプロンプトジェネレーター</h1>
+  <p>選ぶだけで、伝わるプロンプトが自動でできあがる</p>
+</div>
+
+<div class="container">
+
+  <!-- Progress -->
+  <div class="progress-wrap">
+    <div class="step-labels">
+      <span class="step-label" id="lbl1">STEP 1</span>
+      <span class="step-label" id="lbl2">STEP 2</span>
+      <span class="step-label" id="lbl3">STEP 3</span>
+      <span class="step-label" id="lbl4">STEP 4</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressFill" style="width:25%"></div>
+    </div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step-card active" id="step1">
+    <div class="step-number">STEP 1 / 4</div>
+    <div class="step-title">AIに何をしてほしいですか？</div>
+    <div class="options-grid" id="step1Options">
+      <button class="option-btn" data-value="文章を書いてほしい" onclick="selectStep1(this)">
+        <span class="emoji">✍️</span>
+        <span class="label">文章を書いてほしい</span>
+      </button>
+      <button class="option-btn" data-value="アイデアを出してほしい" onclick="selectStep1(this)">
+        <span class="emoji">💡</span>
+        <span class="label">アイデアを出してほしい</span>
+      </button>
+      <button class="option-btn" data-value="相談に乗ってほしい" onclick="selectStep1(this)">
+        <span class="emoji">🗣️</span>
+        <span class="label">相談に乗ってほしい</span>
+      </button>
+      <button class="option-btn" data-value="調べてほしい" onclick="selectStep1(this)">
+        <span class="emoji">🔍</span>
+        <span class="label">調べてほしい</span>
+      </button>
+      <button class="option-btn" data-value="分析してほしい" onclick="selectStep1(this)">
+        <span class="emoji">📊</span>
+        <span class="label">分析してほしい</span>
+      </button>
+      <button class="option-btn" data-value="文章を直してほしい" onclick="selectStep1(this)">
+        <span class="emoji">✅</span>
+        <span class="label">文章を直してほしい</span>
+      </button>
+    </div>
+    <div class="nav-row">
+      <button class="btn-next" id="next1" onclick="goTo(2)" disabled>次へ →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step-card" id="step2">
+    <div class="step-number">STEP 2 / 4</div>
+    <div class="step-title">AIをどんな存在として扱いたいですか？</div>
+    <div class="options-grid" id="step2Options">
+      <button class="option-btn" data-value="pro" onclick="selectStep2(this)">
+        <span class="emoji">🎓</span>
+        <span class="label">プロに任せたい</span>
+      </button>
+      <button class="option-btn" data-value="friend" onclick="selectStep2(this)">
+        <span class="emoji">👫</span>
+        <span class="label">友達に話す感じで</span>
+      </button>
+      <button class="option-btn" data-value="teacher" onclick="selectStep2(this)">
+        <span class="emoji">📚</span>
+        <span class="label">先生に教わる感じで</span>
+      </button>
+      <button class="option-btn" data-value="ai" onclick="selectStep2(this)">
+        <span class="emoji">🤖</span>
+        <span class="label">AIにおまかせ</span>
+      </button>
+    </div>
+
+    <!-- Profession tags (shown only when "pro" selected) -->
+    <div class="profession-section" id="professionSection">
+      <div class="profession-label">どんなプロに？タグを選んでください</div>
+      <div class="tags-wrap" id="tagsWrap"></div>
+      <div class="custom-profession-wrap" id="customProfessionWrap">
+        <input type="text" id="customProfessionInput" placeholder="職種を入力してください（例：料理研究家）">
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" onclick="goTo(1)">← 戻る</button>
+      <button class="btn-next" id="next2" onclick="goTo(3)" disabled>次へ →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step-card" id="step3">
+    <div class="step-number">STEP 3 / 4</div>
+    <div class="step-title">トーンはどうしますか？</div>
+    <div class="options-grid cols-4" id="step3Options">
+      <button class="option-btn" data-value="丁寧に" onclick="selectStep3(this)">
+        <span class="emoji">🎩</span>
+        <span class="label">丁寧に</span>
+      </button>
+      <button class="option-btn" data-value="カジュアルに" onclick="selectStep3(this)">
+        <span class="emoji">😊</span>
+        <span class="label">カジュアルに</span>
+      </button>
+      <button class="option-btn" data-value="簡潔に" onclick="selectStep3(this)">
+        <span class="emoji">⚡</span>
+        <span class="label">簡潔に</span>
+      </button>
+      <button class="option-btn" data-value="詳しく" onclick="selectStep3(this)">
+        <span class="emoji">📖</span>
+        <span class="label">詳しく</span>
+      </button>
+    </div>
+    <div class="nav-row">
+      <button class="btn-back" onclick="goTo(2)">← 戻る</button>
+      <button class="btn-next" id="next3" onclick="goTo(4)" disabled>次へ →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step-card" id="step4">
+    <div class="step-number">STEP 4 / 4</div>
+    <div class="step-title">どんなプロンプトにしたいか、ヒントを教えてください</div>
+    <div class="summary-row" id="summaryRow"></div>
+    <textarea
+      class="hint-textarea"
+      id="hintTextarea"
+      placeholder="うまく書けなくてOK！&#10;箇条書きでも単語だけでも大丈夫です&#10;&#10;例：・新商品のお知らせメールを書きたい&#10;　　・読者は30代主婦&#10;　　・やさしい雰囲気にしたい"
+    ></textarea>
+
+    <button class="btn-generate" id="generateBtn" onclick="generatePrompt()">
+      <div class="spinner" id="spinner"></div>
+      <span id="generateBtnText">✨ プロンプトを生成する</span>
+    </button>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="nav-row" style="margin-top:12px;">
+      <button class="btn-back" onclick="goTo(3)">← 戻る</button>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <div class="result-badge">完成！</div>
+      <div class="result-title">生成されたプロンプト</div>
+    </div>
+    <textarea class="result-textarea" id="resultTextarea" readonly></textarea>
+    <div class="result-actions">
+      <button class="btn-copy" id="copyBtn" onclick="copyResult()">
+        📋 コピーする
+      </button>
+      <button class="btn-restart" onclick="restart()">
+        🔄 最初からやり直す
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const state = {
+  step1: null,
+  step2: null,
+  profession: null,
+  step3: null,
+};
+
+// ── Profession list ────────────────────────────────────
+const professions = [
+  "コピーライター","ライター","編集者","小説家","脚本家",
+  "ブログライター","SNS専門家","広報・PR","翻訳家","校正者",
+  "ジャーナリスト","マーケター","経営コンサルタント","ブランドストラテジスト","セールスコーチ",
+  "起業家","投資アナリスト","広告プランナー","グロースハッカー",
+  "グラフィックデザイナー","UXデザイナー","フォトグラファー","動画クリエイター",
+  "イラストレーター","音楽プロデューサー","映像ディレクター","アートディレクター","WebデザイナーUI",
+  "弁護士","税理士","社会保険労務士","ファイナンシャルプランナー",
+  "医師","薬剤師","栄養士","パーソナルトレーナー","行政書士","公認会計士",
+  "教師","塾講師","キャリアコーチ","心理カウンセラー","ライフコーチ","メンター","産業カウンセラー",
+  "エンジニア","データアナリスト","AIエンジニア","プロダクトマネージャー","データサイエンティスト",
+  "数秘術師","タロットリーダー","占星術師","風水師","スピリチュアルカウンセラー",
+  "料理研究家","ソムリエ","ウェディングプランナー","イベントプランナー","スタイリスト",
+];
+
+// ── Init profession tags ───────────────────────────────
+(function initTags() {
+  const wrap = document.getElementById('tagsWrap');
+  professions.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'tag-btn';
+    btn.textContent = p;
+    btn.onclick = () => selectTag(btn, p);
+    wrap.appendChild(btn);
+  });
+  // "その他" tag
+  const other = document.createElement('button');
+  other.className = 'tag-btn';
+  other.textContent = '✏️ その他';
+  other.onclick = () => selectTag(other, '__other__');
+  wrap.appendChild(other);
+})();
+
+// ── Navigation ─────────────────────────────────────────
+function goTo(step) {
+  [1,2,3,4].forEach(n => {
+    document.getElementById('step' + n).classList.remove('active');
+    const lbl = document.getElementById('lbl' + n);
+    lbl.classList.remove('active', 'done');
+    if (n < step) lbl.classList.add('done');
+  });
+  document.getElementById('step' + step).classList.add('active');
+  document.getElementById('lbl' + step).classList.add('active');
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('progressFill').style.width = (step / 4 * 100) + '%';
+
+  if (step === 4) updateSummary();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── STEP 1 ─────────────────────────────────────────────
+function selectStep1(btn) {
+  document.querySelectorAll('#step1Options .option-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.step1 = btn.dataset.value;
+  document.getElementById('next1').disabled = false;
+}
+
+// ── STEP 2 ─────────────────────────────────────────────
+function selectStep2(btn) {
+  document.querySelectorAll('#step2Options .option-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.step2 = btn.dataset.value;
+  state.profession = null;
+
+  const profSec = document.getElementById('professionSection');
+  if (state.step2 === 'pro') {
+    profSec.classList.add('visible');
+    // reset tags
+    document.querySelectorAll('#tagsWrap .tag-btn').forEach(t => t.classList.remove('selected'));
+    document.getElementById('customProfessionWrap').classList.remove('visible');
+    document.getElementById('customProfessionInput').value = '';
+    document.getElementById('next2').disabled = true;
+  } else {
+    profSec.classList.remove('visible');
+    document.getElementById('next2').disabled = false;
+  }
+}
+
+function selectTag(btn, value) {
+  document.querySelectorAll('#tagsWrap .tag-btn').forEach(t => t.classList.remove('selected'));
+  btn.classList.add('selected');
+
+  if (value === '__other__') {
+    document.getElementById('customProfessionWrap').classList.add('visible');
+    state.profession = null;
+    document.getElementById('next2').disabled = true;
+    document.getElementById('customProfessionInput').oninput = function() {
+      state.profession = this.value.trim() || null;
+      document.getElementById('next2').disabled = !state.profession;
+    };
+  } else {
+    document.getElementById('customProfessionWrap').classList.remove('visible');
+    state.profession = value;
+    document.getElementById('next2').disabled = false;
+  }
+}
+
+// ── STEP 3 ─────────────────────────────────────────────
+function selectStep3(btn) {
+  document.querySelectorAll('#step3Options .option-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.step3 = btn.dataset.value;
+  document.getElementById('next3').disabled = false;
+}
+
+// ── Summary pills ──────────────────────────────────────
+function updateSummary() {
+  const row = document.getElementById('summaryRow');
+  row.innerHTML = '';
+  const items = [
+    state.step1,
+    state.step2 === 'pro' ? `👨‍💼 ${state.profession}として` :
+    state.step2 === 'friend' ? '👫 友達感覚で' :
+    state.step2 === 'teacher' ? '📚 先生として' : '🤖 AIにおまかせ',
+    state.step3 + '書いてほしい',
+  ].filter(Boolean);
+
+  items.forEach(text => {
+    const pill = document.createElement('span');
+    pill.className = 'summary-pill';
+    pill.textContent = text;
+    row.appendChild(pill);
+  });
+}
+
+// ── Generate ───────────────────────────────────────────
+async function generatePrompt() {
+  const hint = document.getElementById('hintTextarea').value.trim();
+  if (!hint) {
+    showError('STEP 4のヒントを入力してください。');
+    return;
+  }
+
+  hideError();
+  setLoading(true);
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        step1: state.step1,
+        step2: state.step2,
+        profession: state.profession,
+        step3: state.step3,
+        hint,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data?.error || `サーバーエラー (${res.status})`);
+    }
+
+    setLoading(false);
+    showResult(data.result);
+
+  } catch (e) {
+    setLoading(false);
+    showError('エラーが発生しました：' + e.message);
+  }
+}
+
+function setLoading(on) {
+  const btn = document.getElementById('generateBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('generateBtnText');
+  btn.disabled = on;
+  spinner.style.display = on ? 'block' : 'none';
+  btnText.textContent = on ? '生成中...' : '✨ プロンプトを生成する';
+}
+
+function showResult(text) {
+  // Hide all step cards
+  [1,2,3,4].forEach(n => document.getElementById('step' + n).classList.remove('active'));
+  document.getElementById('resultCard').classList.add('visible');
+  document.getElementById('resultTextarea').value = text;
+  document.getElementById('progressFill').style.width = '100%';
+  ['lbl1','lbl2','lbl3','lbl4'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+    document.getElementById(id).classList.add('done');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function hideError() {
+  document.getElementById('errorMsg').classList.remove('visible');
+}
+
+// ── Copy ───────────────────────────────────────────────
+async function copyResult() {
+  const text = document.getElementById('resultTextarea').value;
+  const btn = document.getElementById('copyBtn');
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = '✅ コピーしました！';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 コピーする';
+      btn.classList.remove('copied');
+    }, 2000);
+  } catch {
+    // fallback
+    const ta = document.getElementById('resultTextarea');
+    ta.select();
+    document.execCommand('copy');
+    btn.textContent = '✅ コピーしました！';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 コピーする';
+      btn.classList.remove('copied');
+    }, 2000);
+  }
+}
+
+// ── Restart ────────────────────────────────────────────
+function restart() {
+  state.step1 = null;
+  state.step2 = null;
+  state.profession = null;
+  state.step3 = null;
+
+  document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('customProfessionInput').value = '';
+  document.getElementById('customProfessionWrap').classList.remove('visible');
+  document.getElementById('professionSection').classList.remove('visible');
+  document.getElementById('hintTextarea').value = '';
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('next1').disabled = true;
+  document.getElementById('next2').disabled = true;
+  document.getElementById('next3').disabled = true;
+  hideError();
+
+  ['lbl1','lbl2','lbl3','lbl4'].forEach(id => {
+    document.getElementById(id).classList.remove('active','done');
+  });
+  goTo(1);
+}
+</script>
+</body>
+</html>
